@@ -1,0 +1,37 @@
+#!/bin/bash
+# kubectl-whoami: A kubectl plugin to display your current Kubernetes identity
+
+set -euo pipefail
+
+# Colors for output
+BOLD='\033[1m'
+CYAN='\033[0;36m'
+GREEN='\033[0;32m'
+RESET='\033[0m'
+
+# Get identity using SelfSubjectReview API
+RESPONSE=$(kubectl create --raw /apis/authentication.k8s.io/v1/selfsubjectreviews -f - <<EOF
+{
+  "apiVersion": "authentication.k8s.io/v1",
+  "kind": "SelfSubjectReview"
+}
+EOF
+)
+
+# Parse the response
+USERNAME=$(echo "$RESPONSE" | jq -r '.status.userInfo.username')
+
+# Display results
+echo -e "${BOLD}Kubernetes Identity:${RESET}"
+echo -e "${CYAN}Username:${RESET} ${GREEN}${USERNAME}${RESET}"
+echo ""
+echo -e "${CYAN}Groups:${RESET}"
+echo "$RESPONSE" | jq -r '.status.userInfo.groups[]' | while read -r group; do
+    echo -e "  ${GREEN}• ${group}${RESET}"
+done
+
+# Optional: Show current context
+echo ""
+echo -e "${BOLD}Current Context:${RESET}"
+CONTEXT=$(kubectl config current-context)
+echo -e "${GREEN}${CONTEXT}${RESET}"
